@@ -232,7 +232,11 @@ pub fn stream_migrated(
 ) {
     env.events().publish(
         (Symbol::new(env, "StreamMigrated"),),
-        (old_address.clone(), new_address.clone(), migration_timestamp),
+        (
+            old_address.clone(),
+            new_address.clone(),
+            migration_timestamp,
+        ),
     );
 }
 

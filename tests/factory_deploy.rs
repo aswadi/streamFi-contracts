@@ -545,8 +545,7 @@ fn create_stream_rejects_end_equal_to_start() {
     let now = env.ledger().timestamp();
     let start = now + 100;
     let result = client.try_create_stream(
-        &sender, &recip, &token, &100_000, &100, &start, &start, &false, &None,
-        &None,
+        &sender, &recip, &token, &100_000, &100, &start, &start, &false, &None, &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidDuration)));
 }
@@ -561,8 +560,7 @@ fn test_create_stream_zero_duration_reverts() {
     let now = env.ledger().timestamp();
     let start = now + 100;
     let result = client.try_create_stream(
-        &sender, &recip, &token, &100_000, &100, &start, &start, &false, &None,
-        &None,
+        &sender, &recip, &token, &100_000, &100, &start, &start, &false, &None, &None,
     );
     assert_eq!(result, Err(Ok(Error::InvalidDuration)));
 }
@@ -581,8 +579,7 @@ fn create_stream_rejects_rate_above_governor_max() {
     let now = env.ledger().timestamp();
     // rate 1_001 > governor's max_rate_per_second of 1_000
     let result = factory.try_create_stream(
-        &sender, &recip, &token, &1_000_000, &1_001, &now, &0, &false, &None,
-        &None,
+        &sender, &recip, &token, &1_000_000, &1_001, &now, &0, &false, &None, &None,
     );
     assert_eq!(result, Err(Ok(Error::RateExceedsMax)));
 }
@@ -950,7 +947,8 @@ fn test_deploy_stream_duplicate_salt_fails() {
             &true,
         );
 
-        let result = drip_factory::deploy::deploy_stream(&env, &dummy_hash, stream_id, init_args);
+        let result =
+            drip_factory::deploy::deploy_stream_with_salt(&env, &dummy_hash, salt, init_args);
         assert_eq!(result, Err(Error::SaltAlreadyUsed));
     });
 }

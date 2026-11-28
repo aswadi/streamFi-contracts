@@ -1,5 +1,5 @@
 import { StreamSDK, StreamInfo } from '../src/streams';
-import { estimateFee, StreamOperation } from './estimateFee';
+import { estimateFee, StreamOperation, FeeEstimate } from './estimateFee';
 
 export interface StreamActionParams {
   streamId: string;
@@ -34,7 +34,7 @@ export class StreamAppSDK {
   /**
    * Set operator for a stream
    */
-  async setOperator(params: SetOperatorParams): Promise<{ transactionXDR: string; feeEstimate?: any }> {
+  async setOperator(params: SetOperatorParams): Promise<{ transactionXDR: string; feeEstimate?: FeeEstimate }> {
     const transactionXDR = await this.sdk.setOperator(
       params.streamId,
       params.callerAddress,
@@ -55,7 +55,7 @@ export class StreamAppSDK {
   /**
    * Revoke operator for a stream
    */
-  async revokeOperator(params: StreamActionParams): Promise<{ transactionXDR: string; feeEstimate?: any }> {
+  async revokeOperator(params: StreamActionParams): Promise<{ transactionXDR: string; feeEstimate?: FeeEstimate }> {
     const transactionXDR = await this.sdk.revokeOperator(
       params.streamId,
       params.callerAddress,
@@ -75,7 +75,7 @@ export class StreamAppSDK {
   /**
    * Extend stream duration
    */
-  async extendDuration(params: ExtendDurationParams): Promise<{ transactionXDR: string; feeEstimate?: any }> {
+  async extendDuration(params: ExtendDurationParams): Promise<{ transactionXDR: string; feeEstimate?: FeeEstimate }> {
     const transactionXDR = await this.sdk.extendDuration(
       params.streamId,
       params.callerAddress,
@@ -96,7 +96,7 @@ export class StreamAppSDK {
   /**
    * Top up and extend duration
    */
-  async topUpAndExtend(params: TopUpAndExtendParams): Promise<{ transactionXDR: string; feeEstimate?: any }> {
+  async topUpAndExtend(params: TopUpAndExtendParams): Promise<{ transactionXDR: string; feeEstimate?: FeeEstimate }> {
     const transactionXDR = await this.sdk.topUpAndExtend(
       params.streamId,
       params.callerAddress,
@@ -157,7 +157,7 @@ export class StreamAppSDK {
     streamId: string,
     callerAddress: string,
     operation: StreamOperation
-  ): Promise<any> {
+  ): Promise<FeeEstimate> {
     return await estimateFee(this.rpcUrl, streamId, callerAddress, operation);
   }
 }

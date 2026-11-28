@@ -126,6 +126,17 @@ pub fn bump_instance(env: &Env) {
         .extend_ttl(MIN_TTL_LEDGERS, EXTEND_TTL_LEDGERS);
 }
 
+/// Extends instance storage TTL to cover `lifetime_secs`.
+pub fn extend_instance(env: &Env, lifetime_secs: u64) {
+    let ledgers = lifetime_secs.div_ceil(5).min(u32::MAX as u64) as u32;
+    let extend_to = ledgers
+        .saturating_add(MIN_TTL_LEDGERS)
+        .clamp(EXTEND_TTL_LEDGERS, 6_312_000);
+    env.storage()
+        .instance()
+        .extend_ttl(MIN_TTL_LEDGERS, extend_to);
+}
+
 /// Alias for [`bump_instance`] (Issue #683).
 pub use bump_instance as bump_instance_ttl;
 
@@ -450,7 +461,7 @@ mod check_and_bump_ttl_tests {
     use super::*;
     use soroban_sdk::{
         contract, contractimpl,
-        testutils::{storage::Instance as _, Address as _, Ledger as _},
+        testutils::{storage::Instance as _, Ledger as _},
     };
 
     #[contract]
@@ -459,12 +470,17 @@ mod check_and_bump_ttl_tests {
     #[contractimpl]
     impl TtlProbeContract {}
 
-    /// Forces the instance TTL to exactly `ttl` ledgers from the current ledger.
-    /// `extend_ttl(u32::MAX, ttl)` always applies because the TTL is below u32::MAX.
+    /// Sets the instance TTL to `ttl` ledgers from the current ledger.
     fn set_instance_ttl(env: &Env, contract: &Address, ttl: u32) {
-        env.as_contract(contract, || {
-            env.storage().instance().extend_ttl(u32::MAX, ttl);
-        });
+        let current = instance_ttl(env, contract);
+        if current > ttl {
+            env.ledger()
+                .with_mut(|li| li.sequence_number += current - ttl);
+        } else if current < ttl {
+            env.as_contract(contract, || {
+                env.storage().instance().extend_ttl(ttl, ttl);
+            });
+        }
     }
 
     fn instance_ttl(env: &Env, contract: &Address) -> u32 {

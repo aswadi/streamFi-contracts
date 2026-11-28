@@ -147,7 +147,11 @@ pub fn vault_withdrawal(
         timestamp: env.ledger().timestamp(),
     };
     env.events().publish(
-        (Symbol::new(env, "VaultWithdrawal"), caller.clone(), recipient.clone()),
+        (
+            Symbol::new(env, "VaultWithdrawal"),
+            caller.clone(),
+            recipient.clone(),
+        ),
         payload,
     );
 }

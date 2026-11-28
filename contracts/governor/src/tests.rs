@@ -4,7 +4,7 @@ use super::*;
 use soroban_sdk::{
     symbol_short,
     testutils::{Address as _, Events as _, Ledger as _},
-    token, Address, Env, IntoVal,
+    token, Address, Env, IntoVal, TryIntoVal,
 };
 
 fn create_test_env() -> (Env, Address, Address, Address) {
@@ -18,11 +18,7 @@ fn create_test_env() -> (Env, Address, Address, Address) {
     (env, authority, fee_recipient, factory_address)
 }
 
-fn configure_proposal_stake(
-    env: &Env,
-    client: &DripGovernorClient<'_>,
-    authority: &Address,
-) {
+fn configure_proposal_stake(env: &Env, client: &DripGovernorClient<'_>, authority: &Address) {
     client.grant_role(authority, &Role::Executor, authority);
     let token_admin = Address::generate(env);
     let token_address = env
@@ -58,7 +54,9 @@ fn test_execution_rejected_before_timelock_and_allowed_after() {
 
     // Past the configured delay: allowed.
     env.ledger().set_timestamp(created_at + timelock);
-    assert!(client.try_execute_proposal(&authority, &proposal_id).is_ok());
+    assert!(client
+        .try_execute_proposal(&authority, &proposal_id)
+        .is_ok());
 }
 
 #[test]
@@ -252,7 +250,9 @@ fn test_execute_proposal_enforces_timelock_delay() {
     env.ledger().set_timestamp(current_time + 604_800);
 
     // Now execute succeeds
-    assert!(client.try_execute_proposal(&authority, &proposal_id).is_ok());
+    assert!(client
+        .try_execute_proposal(&authority, &proposal_id)
+        .is_ok());
 }
 
 #[test]
@@ -323,7 +323,9 @@ fn test_execute_proposal_enforces_quorum_threshold() {
     assert_eq!(proposal.against_votes, 1);
 
     // Now execute succeeds!
-    assert!(client.try_execute_proposal(&authority, &proposal_id).is_ok());
+    assert!(client
+        .try_execute_proposal(&authority, &proposal_id)
+        .is_ok());
 }
 
 #[test]
@@ -418,6 +420,7 @@ fn test_admin_cancellation_archives_votes_and_emits_reason_hash() {
     let client = DripGovernorClient::new(&env, &contract_id);
 
     client.initialize(&authority, &fee_recipient, &factory_address);
+    configure_proposal_stake(&env, &client, &authority);
     let proposal_id = client.propose(&authority, &3600);
     let for_voter = Address::generate(&env);
     let abstain_voter = Address::generate(&env);
@@ -442,7 +445,8 @@ fn test_admin_cancellation_archives_votes_and_emits_reason_hash() {
         )
             .into_val(&env)
     );
-    assert_eq!(data, reason_hash.into_val(&env));
+    let data_hash: BytesN<32> = data.try_into_val(&env).unwrap();
+    assert_eq!(data_hash, reason_hash);
 }
 
 #[test]
@@ -453,6 +457,7 @@ fn test_decaying_checkpoint_weights_are_used_at_proposal_snapshots() {
     let voter = Address::generate(&env);
 
     client.initialize(&authority, &fee_recipient, &factory_address);
+    configure_proposal_stake(&env, &client, &authority);
 
     // Checkpoint weights represent voting power as progressively shorter
     // lock-ups decay; each proposal must use the weight at its own snapshot.
@@ -521,7 +526,9 @@ fn test_quorum_calculation_with_fractional_tokens() {
     // 4th vote -> total = 4 >= 4 -> quorum met!
     let voter4 = Address::generate(&env);
     assert!(client.try_cast_vote(&voter4, &proposal_id, &true).is_ok());
-    assert!(client.try_execute_proposal(&authority, &proposal_id).is_ok());
+    assert!(client
+        .try_execute_proposal(&authority, &proposal_id)
+        .is_ok());
 }
 
 #[test]
@@ -556,7 +563,9 @@ fn test_quorum_calculation_with_100_percent_threshold() {
     // 7th vote -> quorum met!
     let voter7 = Address::generate(&env);
     assert!(client.try_cast_vote(&voter7, &proposal_id, &true).is_ok());
-    assert!(client.try_execute_proposal(&authority, &proposal_id).is_ok());
+    assert!(client
+        .try_execute_proposal(&authority, &proposal_id)
+        .is_ok());
 }
 
 #[test]
@@ -582,7 +591,9 @@ fn test_quorum_calculation_with_small_supply_and_low_threshold() {
     // Single vote meets quorum (1 >= 1)
     let voter1 = Address::generate(&env);
     assert!(client.try_cast_vote(&voter1, &proposal_id, &true).is_ok());
-    assert!(client.try_execute_proposal(&authority, &proposal_id).is_ok());
+    assert!(client
+        .try_execute_proposal(&authority, &proposal_id)
+        .is_ok());
 }
 
 #[test]

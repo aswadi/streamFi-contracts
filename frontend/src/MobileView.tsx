@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useMutation, gql, useApolloClient } from '@apollo/client';
+import { gql } from '@apollo/client';
+import { useMutation, useApolloClient } from '@apollo/client/react';
 import { validateStreamPayload } from '../lib/validateStreamPayload';
 import { useFeeEstimate } from '../lib/useFeeEstimate';
 

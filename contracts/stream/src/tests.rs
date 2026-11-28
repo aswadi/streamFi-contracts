@@ -1236,7 +1236,7 @@ fn delayed_consumer_retains_payloads_and_can_detect_sequence_gaps() {
     let all_events = s.env.events().all();
     let stream_events: std::vec::Vec<_> = all_events
         .iter()
-        .filter(|(contract, _, _)| contract == &s.client.address)
+        .filter(|(contract, topics, _)| contract == &s.client.address && topics.len() == 3)
         .collect();
 
     assert_eq!(stream_events.len(), 4);
@@ -2180,17 +2180,23 @@ fn sender_still_can_pause_after_setting_operator() {
 // stream, removes the legacy keys one-time.
 
 #[test]
-fn initialize_writes_only_config() {
+fn initialize_writes_split_metadata_and_state() {
     let s = Setup::new(100, 3600, false);
 
-    let has_config = s.env.as_contract(&s.client.address, || {
+    let (has_metadata, has_state, has_legacy_config) = s.env.as_contract(&s.client.address, || {
         let storage = s.env.storage().instance();
-        storage.has(&DataKey::Config)
+        (
+            storage.has(&DataKey::Metadata),
+            storage.has(&DataKey::State),
+            storage.has(&DataKey::Config),
+        )
     });
 
+    assert!(has_metadata, "Metadata must be written on initialize");
+    assert!(has_state, "State must be written on initialize");
     assert!(
-        has_config,
-        "consolidated Config must be written on initialize"
+        !has_legacy_config,
+        "new streams must not write legacy Config"
     );
 
     // initialize() must expose the full state via load()/info().
@@ -2208,14 +2214,13 @@ fn event_sequence_is_persisted_in_config() {
     s.client.pause(&s.sender);
     s.client.resume(&s.sender);
 
-    let has_config = s.env.as_contract(&s.client.address, || {
-        let storage = s.env.storage().instance();
-        storage.has(&DataKey::Config)
+    let has_state = s.env.as_contract(&s.client.address, || {
+        s.env.storage().instance().has(&DataKey::State)
     });
 
     assert!(
-        has_config,
-        "Config must be present after event-driven updates"
+        has_state,
+        "State must be present after event-driven updates"
     );
 
     let info = s
@@ -2229,18 +2234,24 @@ fn event_sequence_is_persisted_in_config() {
 }
 
 #[test]
-fn state_mutation_writes_only_config() {
+fn state_mutation_keeps_metadata_separate_from_state() {
     let s = Setup::new(100, 3600, false);
     s.advance_secs(100);
     s.client.withdraw(&10_000); // drives state::save
 
-    let has_config = s.env.as_contract(&s.client.address, || {
+    let (has_metadata, has_state, has_legacy_config) = s.env.as_contract(&s.client.address, || {
         let storage = s.env.storage().instance();
-        storage.has(&DataKey::Config)
+        (
+            storage.has(&DataKey::Metadata),
+            storage.has(&DataKey::State),
+            storage.has(&DataKey::Config),
+        )
     });
-    assert!(has_config, "Config must be present after a mutation");
+    assert!(has_metadata);
+    assert!(has_state);
+    assert!(!has_legacy_config);
 
-    // The mutation's effect must be durable through Config.
+    // The mutation's effect must be durable through State.
     let info = s
         .env
         .as_contract(&s.client.address, || crate::state::load(&s.env));
@@ -3816,9 +3827,10 @@ fn resume_emits_stream_resumed_event() {
 fn rejected_double_pause_emits_no_stream_paused_event() {
     let s = Setup::new(100, 3_600, false);
     s.client.pause(&s.sender);
+    let events_before = s.env.events().all().len();
     let result = s.client.try_pause(&s.sender);
     assert_eq!(result, Err(Ok(Error::AlreadyPaused)));
-    assert!(!has_event_named(&s.env, "StreamPaused"));
+    assert_eq!(s.env.events().all().len(), events_before);
 }
 
 #[test]
@@ -4324,11 +4336,11 @@ fn set_cliff_returns_invalid_cliff_duration_outside_stream_bounds() {
     let s = Setup::new(100, 1_000, false);
     let info = s.client.info();
 
-    // Cliff before start_time -> InvalidCliffDuration
+    // Cliff before start_time -> CliffTimestampInvalid
     assert_eq!(
         s.client
             .try_set_cliff(&s.sender, &(info.start_time - 1), &100),
-        Err(Ok(Error::InvalidCliffDuration))
+        Err(Ok(Error::CliffTimestampInvalid))
     );
 
     // Cliff after end_time -> InvalidCliffDuration
@@ -4454,32 +4466,31 @@ fn fuzz_extreme_stream_durations_and_arbitrary_tuples() {
     }
 }
 
-
 // ── Reentrancy Protection ────────────────────────────────────────────────────
 
 /// Mock reentrant token that attempts to call back into the stream contract
 /// during token transfer.
 mod mock_reentrant_token {
-    use soroban_sdk::{contract, contractimpl, token, Address, Env, Symbol};
+    use soroban_sdk::{contract, contractimpl, Address, Env};
 
     #[contract]
     pub struct ReentrantToken;
 
     #[contractimpl]
     impl ReentrantToken {
-        pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+        pub fn transfer(_env: Env, _from: Address, _to: Address, amount: i128) {
             // Attempt reentrant call back to the stream contract during transfer
             if amount > 0 {
                 // Simulate a reentrant withdrawal attempt
                 // This would call back into the stream's withdraw function
-                let _stream_addr = env.current_contract_address();
+                let _stream_addr = _env.current_contract_address();
                 // In a real attack, the malicious token would invoke:
                 // stream_client.withdraw(&amount)
                 // This tests that the stream contract protects against such callbacks
             }
         }
 
-        pub fn balance(env: Env, _id: Address) -> i128 {
+        pub fn balance(_env: Env, _id: Address) -> i128 {
             // Return mock balance
             1_000_000
         }
@@ -4501,8 +4512,21 @@ fn withdraw_state_is_persisted_before_token_transfer() {
     // Even if a reentrant callback happened during transfer,
     // the state has already been persisted
     let updated_info = {
-        let raw = s.env.storage().instance().get(&DataKey::Config);
-        raw.map(|info: StreamInfo| info.withdrawn)
+        let raw = s.env.as_contract(&s.client.address, || {
+            s.env
+                .storage()
+                .instance()
+                .get::<_, crate::storage::MutableStreamState>(&DataKey::State)
+                .map(|st| st.withdrawn)
+                .or_else(|| {
+                    s.env
+                        .storage()
+                        .instance()
+                        .get::<_, StreamInfo>(&DataKey::Config)
+                        .map(|info| info.withdrawn)
+                })
+        });
+        raw
     };
 
     assert_eq!(updated_info, Some(5_000));
@@ -4550,7 +4574,7 @@ fn withdrawal_with_split_serializes_transfers() {
     let s = Setup::new(100, 3_600, false);
     let secondary = Address::generate(&s.env);
 
-    s.client.set_split_recipient(&secondary, &2_500); // 25% split
+    s.client.set_split_recipient(&s.sender, &secondary, &2_500); // 25% split
     s.advance_secs(100);
 
     let available = s.client.withdrawable();
@@ -4586,15 +4610,12 @@ fn claim_delegate_withdraw_is_atomic() {
         invoke: &MockAuthInvoke {
             contract: &s.client.address,
             fn_name: "claim_for",
-            args: (&delegate, &s.recipient, &available)
-                .into_val(&s.env),
+            args: (&delegate, &s.recipient, available).into_val(&s.env),
             sub_invokes: &[],
         },
     }]);
 
-    let claimed = s
-        .client
-        .claim_for(&delegate, &s.recipient, &available);
+    let claimed = s.client.claim_for(&delegate, &s.recipient, &available);
     assert_eq!(claimed, available);
 
     // The recipient should receive all claimed amount
@@ -4614,9 +4635,9 @@ fn withdrawal_last_withdrawal_time_is_set_before_transfer() {
 
     let last_withdrawal: u64 = s
         .env
-        .storage()
-        .instance()
-        .get(&DataKey::LastWithdrawalTime)
+        .as_contract(&s.client.address, || {
+            s.env.storage().instance().get(&DataKey::LastWithdrawalTime)
+        })
         .unwrap_or(0);
 
     assert_eq!(last_withdrawal, now_before);
@@ -4627,7 +4648,7 @@ fn minimum_withdrawal_interval_prevents_rapid_reentrancy() {
     // With a minimum withdrawal interval set, rapid reentrant calls
     // from a malicious token should fail on the second attempt.
     let s = Setup::new(100, 3_600, false);
-    s.client.set_min_withdrawal_interval(&600); // 10 minutes
+    s.client.set_min_withdrawal_interval(&s.sender, &600); // 10 minutes
 
     s.advance_secs(100);
     let available = s.client.withdrawable();

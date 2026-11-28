@@ -146,7 +146,10 @@ pub fn stream_paused_by_recipient(
 ) {
     assert_non_negative_amount(env, withdrawable);
     env.events().publish(
-        (Symbol::new(env, "StreamPausedByRecipient"), recipient.clone()),
+        (
+            Symbol::new(env, "StreamPausedByRecipient"),
+            recipient.clone(),
+        ),
         (paused_at, withdrawable),
     );
 }
@@ -278,7 +281,11 @@ pub fn recipient_transferred(env: &Env, previous_recipient: &Address, new_recipi
         (previous_recipient.clone(), new_recipient.clone()),
     );
     env.events().publish(
-        (symbol_short!("xfer_rec"), previous_recipient.clone(), sequence),
+        (
+            symbol_short!("xfer_rec"),
+            previous_recipient.clone(),
+            sequence,
+        ),
         (previous_recipient.clone(), new_recipient.clone()),
     );
 }
@@ -480,7 +487,10 @@ pub fn stream_completed(env: &Env, recipient: &Address, total_withdrawn: i128) {
 /// Data:   `paused_at`
 pub fn stream_paused(env: &Env, paused_at: u64) {
     env.events().publish(
-        (Symbol::new(env, "StreamPaused"), env.current_contract_address()),
+        (
+            Symbol::new(env, "StreamPaused"),
+            env.current_contract_address(),
+        ),
         paused_at,
     );
 }
@@ -491,7 +501,10 @@ pub fn stream_paused(env: &Env, paused_at: u64) {
 /// Data:   `resumed_at`
 pub fn stream_resumed(env: &Env, resumed_at: u64) {
     env.events().publish(
-        (Symbol::new(env, "StreamResumed"), env.current_contract_address()),
+        (
+            Symbol::new(env, "StreamResumed"),
+            env.current_contract_address(),
+        ),
         resumed_at,
     );
 }
@@ -520,6 +533,7 @@ pub fn funder_revoked(env: &Env, sender: &Address, funder: &Address) {
 /// Data:   `(old_rate_per_second, new_rate_per_second, old_end_time, new_end_time, old_cancel_delegated, new_cancel_delegated)`
 ///
 /// Provides detailed telemetry for off-chain indexing observability on stream parameter changes.
+#[allow(dead_code, clippy::too_many_arguments)]
 pub fn stream_config_updated(
     env: &Env,
     caller: &Address,

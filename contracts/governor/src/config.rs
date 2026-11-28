@@ -11,6 +11,7 @@ pub const MIN_VOTING_PERIOD_LEDGERS: u32 = 17280;
 
 /// Maximum voting period: 241920 ledgers (~14 days on Soroban) (#969).
 /// Bounds how long a proposal can stay open, so governance cannot stall.
+#[allow(dead_code)]
 pub const MAX_VOTING_PERIOD_LEDGERS: u32 = 241_920;
 
 /// Default timelock delay between proposal creation and execution: 48 hours (Issue #967).
@@ -68,7 +69,9 @@ pub fn load(env: &Env) -> Result<GovernorConfig, Error> {
         factory_address,
         force_cancel_pause_secs: s.get(&DataKey::ForceCancelPauseSecs).unwrap_or(2_592_000), // 30 days
         min_quorum_bps: s.get(&DataKey::MinQuorumBps).unwrap_or(0),
-        voting_period_ledgers: s.get(&DataKey::VotingPeriodLedgers).unwrap_or(MIN_VOTING_PERIOD_LEDGERS),
+        voting_period_ledgers: s
+            .get(&DataKey::VotingPeriodLedgers)
+            .unwrap_or(MIN_VOTING_PERIOD_LEDGERS),
         proposal_stake_token: s.get(&DataKey::ProposalStakeToken),
         min_proposal_stake: s.get(&DataKey::MinProposalStake).unwrap_or(0),
         timelock_delay_secs: s
@@ -80,6 +83,7 @@ pub fn load(env: &Env) -> Result<GovernorConfig, Error> {
 /// Validate and set the voting period (#772, #969).
 /// The period must lie within MIN_VOTING_PERIOD_LEDGERS..=MAX_VOTING_PERIOD_LEDGERS
 /// (about 1 to 14 days).
+#[allow(dead_code)]
 pub fn set_voting_period(env: &Env, voting_period_ledgers: u32) -> Result<(), Error> {
     if !(MIN_VOTING_PERIOD_LEDGERS..=MAX_VOTING_PERIOD_LEDGERS).contains(&voting_period_ledgers) {
         return Err(Error::InvalidParam);
@@ -94,6 +98,7 @@ pub fn set_voting_period(env: &Env, voting_period_ledgers: u32) -> Result<(), Er
 /// Quorum must be in [0, 10_000] (0% to 100%) and voting period must be
 /// at least MIN_VOTING_PERIOD_LEDGERS. Rejects unworkable configs like
 /// >100% quorum or a 0-ledger voting period.
+#[allow(dead_code)]
 pub fn validate_config_bounds(
     min_quorum_bps: u32,
     voting_period_ledgers: u32,
@@ -108,6 +113,7 @@ pub fn validate_config_bounds(
 }
 
 /// #1012: Validate and set the quorum threshold.
+#[allow(dead_code)]
 pub fn set_quorum(env: &Env, min_quorum_bps: u32) -> Result<(), Error> {
     validate_config_bounds(min_quorum_bps, get_voting_period(env))?;
     env.storage()
@@ -117,6 +123,7 @@ pub fn set_quorum(env: &Env, min_quorum_bps: u32) -> Result<(), Error> {
 }
 
 /// Get the current voting period in ledgers.
+#[allow(dead_code)]
 pub fn get_voting_period(env: &Env) -> u32 {
     env.storage()
         .instance()
@@ -134,11 +141,7 @@ pub fn set_timelock_delay(env: &Env, timelock_delay_secs: u64) {
 }
 
 /// Validate and store a proposal token stake threshold.
-pub fn set_proposal_stake_config(
-    env: &Env,
-    token: &Address,
-    min_stake: i128,
-) -> Result<(), Error> {
+pub fn set_proposal_stake_config(env: &Env, token: &Address, min_stake: i128) -> Result<(), Error> {
     if min_stake <= 0 || is_zero_address(env, token) {
         return Err(Error::InvalidParam);
     }

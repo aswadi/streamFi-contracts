@@ -1,4 +1,4 @@
-use soroban_sdk::{symbol_short, Address, BytesN, Env, Symbol};
+use soroban_sdk::{symbol_short, Address, BytesN, Env, String, Symbol};
 
 use crate::Role;
 
@@ -240,12 +240,7 @@ pub fn set_min_quorum_bps(
     );
 }
 
-pub fn set_proposal_stake_config(
-    env: &Env,
-    caller: &Address,
-    token: &Address,
-    min_stake: i128,
-) {
+pub fn set_proposal_stake_config(env: &Env, caller: &Address, token: &Address, min_stake: i128) {
     env.events().publish(
         (Symbol::new(env, "proposal_stake"), caller.clone()),
         (token.clone(), min_stake),

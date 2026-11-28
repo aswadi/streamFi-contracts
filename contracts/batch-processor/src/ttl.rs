@@ -44,7 +44,11 @@ pub fn bump_adaptive_from_ledgers(env: &Env, target_ledgers: &Vec<u32>) -> u32 {
         .max(drip_common::ttl::MIN_TTL_LEDGERS)
         .min(bump_amount);
     env.storage().instance().extend_ttl(min_ttl, bump_amount);
-    if env.storage().temporary().has(&crate::DataKey::ReentrancyLock) {
+    if env
+        .storage()
+        .temporary()
+        .has(&crate::DataKey::ReentrancyLock)
+    {
         env.storage()
             .temporary()
             .extend_ttl(&crate::DataKey::ReentrancyLock, min_ttl, bump_amount);
@@ -59,11 +63,8 @@ pub fn bump_adaptive_for_streams(env: &Env, stream_ids: &Vec<Address>) -> u32 {
     let mut target_ledgers = Vec::new(env);
     let fn_name = Symbol::new(env, "expiration_ledger");
     for stream_id in stream_ids.iter() {
-        let res = env.try_invoke_contract::<u32, soroban_sdk::Error>(
-            &stream_id,
-            &fn_name,
-            Vec::new(env),
-        );
+        let res =
+            env.try_invoke_contract::<u32, soroban_sdk::Error>(&stream_id, &fn_name, Vec::new(env));
         if let Ok(Ok(target_ledger)) = res {
             target_ledgers.push_back(target_ledger);
         }
@@ -72,7 +73,6 @@ pub fn bump_adaptive_for_streams(env: &Env, stream_ids: &Vec<Address>) -> u32 {
 }
 
 /// Automated key and instance TTL extension helpers (Issue #762).
-
 /// Bumps temporary storage key TTL to default thresholds.
 pub fn bump_temporary_key<K: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &Env, key: &K) {
     env.storage().temporary().extend_ttl(
@@ -85,7 +85,11 @@ pub fn bump_temporary_key<K: soroban_sdk::IntoVal<Env, soroban_sdk::Val>>(env: &
 /// Extends active batch execution state and instance storage TTL (Issue #762).
 pub fn bump_batch_state(env: &Env) {
     bump(env);
-    if env.storage().temporary().has(&crate::DataKey::ReentrancyLock) {
+    if env
+        .storage()
+        .temporary()
+        .has(&crate::DataKey::ReentrancyLock)
+    {
         bump_temporary_key(env, &crate::DataKey::ReentrancyLock);
     }
 }
@@ -98,10 +102,16 @@ pub fn bump_to_match_stream_expiration(env: &Env, target_stream_expiration_ledge
         let extend_to = ledgers_remaining.max(drip_common::ttl::EXTEND_TTL_LEDGERS);
         let min_ttl = (extend_to / 2).max(drip_common::ttl::MIN_TTL_LEDGERS);
         env.storage().instance().extend_ttl(min_ttl, extend_to);
-        if env.storage().temporary().has(&crate::DataKey::ReentrancyLock) {
-            env.storage()
-                .temporary()
-                .extend_ttl(&crate::DataKey::ReentrancyLock, min_ttl, extend_to);
+        if env
+            .storage()
+            .temporary()
+            .has(&crate::DataKey::ReentrancyLock)
+        {
+            env.storage().temporary().extend_ttl(
+                &crate::DataKey::ReentrancyLock,
+                min_ttl,
+                extend_to,
+            );
         }
     } else {
         bump_batch_state(env);

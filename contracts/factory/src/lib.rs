@@ -347,7 +347,9 @@ impl DripFactory {
             tk.transfer(&factory_addr, &fee_recipient, &fee);
             let acc_key = DataKey::AccumulatedFee(token.clone());
             let current_acc: i128 = env.storage().persistent().get(&acc_key).unwrap_or(0);
-            let new_acc = current_acc.checked_add(fee).ok_or(Error::ArithmeticOverflow)?;
+            let new_acc = current_acc
+                .checked_add(fee)
+                .ok_or(Error::ArithmeticOverflow)?;
             env.storage().persistent().set(&acc_key, &new_acc);
             ttl::bump_persistent(&env, &acc_key);
             events::protocol_fee_collected(&env, &token, &fee_recipient, fee);
@@ -393,13 +395,7 @@ impl DripFactory {
 
         // The salt is derived from sender, recipient, a per-sender nonce and token (#957).
         let (stream_addr, salt) = match deploy::deploy_stream(
-            &env,
-            &wasm_hash,
-            stream_id,
-            &sender,
-            &recipient,
-            &token,
-            init_args,
+            &env, &wasm_hash, stream_id, &sender, &recipient, &token, init_args,
         ) {
             Ok(pair) => pair,
             Err(e) => {
@@ -1379,7 +1375,10 @@ impl DripFactory {
     }
 
     /// Proposes a protocol fee collector update subject to MIN_DELAY timelock (Issue #905).
-    pub fn propose_fee_collector_update(env: Env, proposed_collector: Address) -> Result<u32, Error> {
+    pub fn propose_fee_collector_update(
+        env: Env,
+        proposed_collector: Address,
+    ) -> Result<u32, Error> {
         let governor: Address = env
             .storage()
             .instance()
@@ -1403,15 +1402,15 @@ impl DripFactory {
     }
 
     /// Read-only: get pending fee collector update proposal, if any (Issue #905).
-    pub fn pending_fee_collector_update(env: Env) -> Option<governance::FeeCollectorUpdateProposal> {
+    pub fn pending_fee_collector_update(
+        env: Env,
+    ) -> Option<governance::FeeCollectorUpdateProposal> {
         governance::pending_fee_collector_update(&env)
     }
 
     /// Read-only: get current protocol fee collector address, if any (Issue #905).
     pub fn fee_collector(env: Env) -> Option<Address> {
-        env.storage()
-            .instance()
-            .get(&DataKey::FeeCollectorAddress)
+        env.storage().instance().get(&DataKey::FeeCollectorAddress)
     }
 
     /// Read-only: cumulative protocol fee volume collected for a given token (Issue #768).

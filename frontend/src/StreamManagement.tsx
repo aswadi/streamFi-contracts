@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { StreamAppSDK } from '../lib/stream';
-import { estimateFee } from '../lib/estimateFee';
+import { estimateFee, FeeEstimate } from '../lib/estimateFee';
+import { StreamInfo } from './streams';
 import styles from './StreamManagement.module.css';
 
 const RPC_URL = process.env.REACT_APP_RPC_URL ?? 'https://soroban-testnet.stellar.org';
@@ -21,18 +22,14 @@ export const StreamManagement: React.FC<StreamManagementProps> = ({
   const [topUpAmount, setTopUpAmount] = useState('');
   const [loading, setLoading] = useState(false);
   const [currentOperator, setCurrentOperator] = useState<string | null>(null);
-  const [streamInfo, setStreamInfo] = useState<any>(null);
+  const [streamInfo, setStreamInfo] = useState<StreamInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [feeEstimate, setFeeEstimate] = useState<any>(null);
+  const [feeEstimate, setFeeEstimate] = useState<FeeEstimate | null>(null);
 
-  const sdk = new StreamAppSDK(RPC_URL);
+  const sdk = useMemo(() => new StreamAppSDK(RPC_URL), []);
 
-  useEffect(() => {
-    loadStreamInfo();
-  }, [streamId]);
-
-  const loadStreamInfo = async () => {
+  const loadStreamInfo = useCallback(async () => {
     try {
       setLoading(true);
       const [operator, info] = await Promise.all([
@@ -46,7 +43,11 @@ export const StreamManagement: React.FC<StreamManagementProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [streamId, sdk]);
+
+  useEffect(() => {
+    loadStreamInfo();
+  }, [loadStreamInfo]);
 
   const handleSetOperator = async () => {
     if (!operatorAddress.trim()) {

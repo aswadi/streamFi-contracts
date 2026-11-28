@@ -113,6 +113,7 @@ pub fn grant(env: &Env, role: Role, account: &Address) -> bool {
 /// - Only `SuperAdmin` can revoke `SuperAdmin` or `Admin` roles
 /// - `Admin` can revoke lower roles (`FeeManager`, `RateManager`, `Pauser`, `Executor`) only
 /// - Lower roles cannot revoke any role
+#[allow(dead_code)]
 pub fn require_revoke_privilege(
     env: &Env,
     caller: &Address,
@@ -229,6 +230,7 @@ pub fn require_role_or_admin(env: &Env, caller: &Address, role: Role) -> Result<
 /// #1013: Supports optional m-of-n guardian multi-signature for emergency actions.
 ///
 /// Bumps instance TTL on success.
+#[allow(dead_code)]
 pub fn require_emergency_responder(env: &Env, caller: &Address) -> Result<(), Error> {
     // Direct role check first
     if has_role(env, Role::Pauser, caller) || has_role(env, Role::Admin, caller) {
@@ -236,9 +238,17 @@ pub fn require_emergency_responder(env: &Env, caller: &Address) -> Result<(), Er
         return Ok(());
     }
     // #1013: Check if multi-sig threshold is configured
-    if let Some(threshold) = env.storage().instance().get(&DataKey::EmergencyMultisigThreshold) {
+    if let Some(threshold) = env
+        .storage()
+        .instance()
+        .get(&DataKey::EmergencyMultisigThreshold)
+    {
         if threshold > 0 {
-            let signed: u32 = env.storage().temporary().get(&DataKey::EmergencySignatures).unwrap_or(0);
+            let signed: u32 = env
+                .storage()
+                .temporary()
+                .get(&DataKey::EmergencySignatures)
+                .unwrap_or(0);
             if signed >= threshold {
                 ttl::bump(env);
                 return Ok(());
@@ -249,6 +259,7 @@ pub fn require_emergency_responder(env: &Env, caller: &Address) -> Result<(), Er
 }
 
 /// #1013: Set the m-of-n threshold for emergency action execution.
+#[allow(dead_code)]
 pub fn set_emergency_multisig_threshold(env: &Env, threshold: u32) -> Result<(), Error> {
     let guardians = rbac::admin_count(env, &DataKey::AdminCount);
     if threshold == 0 || threshold > guardians {
@@ -270,6 +281,7 @@ pub fn set_emergency_multisig_threshold(env: &Env, threshold: u32) -> Result<(),
 ///
 /// This is the verification helper. Callers that need multi-sig must pass the
 /// approver list and threshold themselves.
+#[allow(dead_code)]
 pub fn require_admin_threshold(
     env: &Env,
     approvers: &Vec<Address>,

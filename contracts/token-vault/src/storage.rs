@@ -318,9 +318,7 @@ pub fn set_reentrancy_lock(env: &Env) {
 
 /// Releases the transient reentrancy guard from temporary storage.
 pub fn remove_reentrancy_lock(env: &Env) {
-    env.storage()
-        .temporary()
-        .remove(&DataKey::ReentrancyLock);
+    env.storage().temporary().remove(&DataKey::ReentrancyLock);
 }
 
 /// Explicit owner approval is required before accepting a multi-token deposit.

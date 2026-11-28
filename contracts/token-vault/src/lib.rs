@@ -14,15 +14,17 @@ use soroban_sdk::{contract, contractimpl, contracttype, token, Address, BytesN, 
 use storage::{
     check_vault_balance, get_depositor_token_balance, get_emergency_admin, get_emergency_migration,
     get_max_limit, get_operator, get_operator_withdraw_limit, get_owner, get_owner_proposal_ttl,
-    get_pending_owner, get_pending_owner_proposed_at, get_pending_owner_proposer, get_strategy_swept,
-    get_token, get_token_account_balance, get_token_max_limit, get_token_min_deposit, is_paused,
-    is_strategy_approved, is_token_approved, record_vault_balance, remove_emergency_migration,
-    remove_operator, remove_pending_owner, remove_pending_owner_proposed_at, remove_pending_owner_proposer,
-    set_depositor_token_balance, set_emergency_admin, set_emergency_migration, set_max_limit, set_operator,
-    set_operator_withdraw_limit, set_owner, set_owner_proposal_ttl as store_owner_proposal_ttl, set_paused,
-    set_pending_owner, set_pending_owner_proposed_at, set_pending_owner_proposer, set_strategy_approved,
-    set_strategy_swept, set_token, set_token_account_balance, set_token_approved, set_token_max_limit,
-    set_token_min_deposit, tracked_liability_for_token, DataKey, EmergencyMigration,
+    get_pending_owner, get_pending_owner_proposed_at, get_pending_owner_proposer,
+    get_strategy_swept, get_token, get_token_account_balance, get_token_max_limit,
+    get_token_min_deposit, is_paused, is_strategy_approved, is_token_approved,
+    record_vault_balance, remove_emergency_migration, remove_operator, remove_pending_owner,
+    remove_pending_owner_proposed_at, remove_pending_owner_proposer, set_depositor_token_balance,
+    set_emergency_admin, set_emergency_migration, set_max_limit, set_operator,
+    set_operator_withdraw_limit, set_owner, set_owner_proposal_ttl as store_owner_proposal_ttl,
+    set_paused, set_pending_owner, set_pending_owner_proposed_at, set_pending_owner_proposer,
+    set_strategy_approved, set_strategy_swept, set_token, set_token_account_balance,
+    set_token_approved, set_token_max_limit, set_token_min_deposit, tracked_liability_for_token,
+    DataKey, EmergencyMigration,
 };
 use ttl::bump_instance;
 
@@ -1119,15 +1121,7 @@ impl TokenVault {
             record_vault_balance(&env, &token, new_vault_bal);
             let by_operator = caller != owner;
             events::withdrawn(&env, &caller, &to, amount, new_vault_bal, by_operator);
-            events::vault_withdrawal(
-                &env,
-                &caller,
-                &token,
-                &to,
-                amount,
-                vault_bal,
-                new_vault_bal,
-            );
+            events::vault_withdrawal(&env, &caller, &token, &to, amount, vault_bal, new_vault_bal);
 
             bump_instance(&env);
             Ok(())

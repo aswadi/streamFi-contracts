@@ -25,9 +25,7 @@ mod storage;
 mod tests;
 mod ttl;
 
-use soroban_sdk::{
-    contract, contractimpl, panic_with_error, Address, BytesN, Env, String, Symbol, Vec,
-};
+use soroban_sdk::{contract, contractimpl, Address, BytesN, Env, String, Symbol, Vec};
 
 use drip_common::is_zero_address;
 
@@ -35,7 +33,10 @@ pub use config::GovernorConfig;
 pub use errors::Error;
 pub use role::{Role, RoleMembersPage};
 use storage::DataKey;
-pub use storage::{Action, BalanceCheckpoint, Proposal, ProposalStatus, ProposalVeto, VoteRecord, VoteTallySnapshot};
+pub use storage::{
+    Action, BalanceCheckpoint, Proposal, ProposalStatus, ProposalVeto, VoteRecord,
+    VoteTallySnapshot,
+};
 
 /// Returns `true` when the governor is under an emergency pause.
 ///
@@ -160,8 +161,7 @@ fn cast_ballot(
     storage::record_voter_receipt(&env, proposal_id, &voter, weight);
 
     let min_quorum_bps = config::load(&env)?.min_quorum_bps;
-    let quorum_threshold =
-        (snapshot.total_supply as u128 * min_quorum_bps as u128 / 10_000) as u64;
+    let quorum_threshold = (snapshot.total_supply as u128 * min_quorum_bps as u128 / 10_000) as u64;
     if proposal.for_votes.saturating_add(proposal.against_votes) >= quorum_threshold {
         refund_proposal_stake(&env, proposal_id, &proposal.author)?;
     }
@@ -929,13 +929,19 @@ impl DripGovernor {
         storage::get_vote_record(&env, proposal_id).ok_or(Error::ProposalNotFound)
     }
 
-    /// Create a new governance proposal with batched actions (Issue #911).
+    /// Create a new governance proposal.
     ///
     /// Only an `Admin` may create proposals. The proposal has an execution
     /// window (in seconds) within which it must be executed after passing.
     /// If not executed within the window, the proposal expires.
+    pub fn propose(env: Env, caller: Address, execution_window_secs: u64) -> Result<u64, Error> {
+        Self::propose_actions(env.clone(), caller, execution_window_secs, Vec::new(&env))
+    }
+
+    /// Create a new governance proposal with batched actions (Issue #911).
+    ///
     /// Actions are batched and executed atomically when the proposal passes.
-    pub fn propose(
+    pub fn propose_actions(
         env: Env,
         caller: Address,
         execution_window_secs: u64,
@@ -999,10 +1005,9 @@ impl DripGovernor {
             &DataKey::ProposalStake(proposal_id),
             &stake_config.min_proposal_stake,
         );
-        env.storage().instance().set(
-            &DataKey::ProposalStakeTokenByProposal(proposal_id),
-            token,
-        );
+        env.storage()
+            .instance()
+            .set(&DataKey::ProposalStakeTokenByProposal(proposal_id), token);
         storage::add_proposal_to_status_index(&env, proposal_id, storage::ProposalStatus::Pending);
         storage::set_proposal_snapshot_ledger(&env, proposal_id, snapshot_ledger);
         storage::save_vote_tally_snapshot(&env, &snapshot);
@@ -1047,11 +1052,7 @@ impl DripGovernor {
     /// Fails with `ProposalNotPending` if the proposal has been executed or cancelled.
     /// Fails with `QuorumNotMet` if total votes do not reach dynamic quorum based on
     /// active token supply (Issue #910).
-    pub fn execute_proposal(
-        env: Env,
-        executor: Address,
-        proposal_id: u64,
-    ) -> Result<(), Error> {
+    pub fn execute_proposal(env: Env, executor: Address, proposal_id: u64) -> Result<(), Error> {
         role::require_executor(&env, &executor)?;
         ttl::bump(&env);
 
@@ -1213,11 +1214,7 @@ impl DripGovernor {
     }
 
     /// Cast an abstain ballot using the voter's checkpointed voting weight.
-    pub fn cast_abstain_vote(
-        env: Env,
-        voter: Address,
-        proposal_id: u64,
-    ) -> Result<(), Error> {
+    pub fn cast_abstain_vote(env: Env, voter: Address, proposal_id: u64) -> Result<(), Error> {
         cast_ballot(env, voter, proposal_id, None, None)
     }
 
@@ -1254,7 +1251,13 @@ impl DripGovernor {
 
         storage::record_veto(&env, proposal_id, &veto_record);
         storage::set_proposal_status(&env, proposal_id, storage::ProposalStatus::Vetoed);
-        events::proposal_vetoed(&env, proposal_id, &caller, &justification_hash, env.ledger().timestamp());
+        events::proposal_vetoed(
+            &env,
+            proposal_id,
+            &caller,
+            &justification_hash,
+            env.ledger().timestamp(),
+        );
 
         Ok(())
     }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { useQuery, gql } from "@apollo/client";
+import { gql } from "@apollo/client";
+import { useQuery } from "@apollo/client/react";
 import styles from "./Dashboard.module.css";
 
 export const GET_DASHBOARD_SUMMARY = gql`
@@ -16,8 +17,16 @@ type MetricKey = "activeStreams" | "totalStreamed" | "totalWithdrawn";
 
 const DASHBOARD_TIMEOUT_MS = 10_000;
 
+export interface DashboardSummaryData {
+  dashboardSummary: {
+    activeStreams: number;
+    totalStreamed: number;
+    totalWithdrawn: number;
+  };
+}
+
 export const Dashboard: React.FC = () => {
-  const { data, loading, error } = useQuery(GET_DASHBOARD_SUMMARY);
+  const { data, loading, error } = useQuery<DashboardSummaryData>(GET_DASHBOARD_SUMMARY);
   const [timedOut, setTimedOut] = useState(false);
 
   useEffect(() => {

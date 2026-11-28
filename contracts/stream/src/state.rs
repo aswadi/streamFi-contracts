@@ -1,8 +1,8 @@
 use soroban_sdk::{contracttype, panic_with_error, Env};
 
-use crate::storage::{DataKey, MutableStreamState, StreamInfo, StreamMetadata};
 #[allow(unused_imports)]
 pub use crate::storage::StreamState;
+use crate::storage::{DataKey, MutableStreamState, StreamInfo, StreamMetadata};
 use crate::Error;
 
 /// Calculate stream age in seconds from start_time up to current_time (Issue #808).
@@ -66,7 +66,11 @@ pub fn load(env: &Env) -> StreamInfo {
 /// in a prior contract version (legacy keys were removed as part of the upgrade).
 pub fn save(env: &Env, info: &StreamInfo) {
     let s = env.storage().instance();
-    if !s.has(&DataKey::Metadata) {
+    let needs_metadata_update = match s.get::<_, StreamMetadata>(&DataKey::Metadata) {
+        Some(existing) => existing.start_time != info.start_time,
+        None => true,
+    };
+    if needs_metadata_update {
         s.set(
             &DataKey::Metadata,
             &StreamMetadata {
@@ -110,6 +114,7 @@ pub fn assert_not_cancelled(info: &StreamInfo) -> Result<(), Error> {
 ///
 /// The caller authorization (sender permissions, recipient restrictions) should be
 /// validated separately at the contract method level using stream config and address.
+#[allow(dead_code)]
 pub fn is_cancellable(info: &StreamInfo) -> Result<bool, Error> {
     // Stream cannot be cancelled if it's already in a terminal cancelled state
     if info.is_cancelled() {
@@ -140,6 +145,7 @@ pub fn is_cancellable(info: &StreamInfo) -> Result<bool, Error> {
 /// - `Err(Error::NotPaused)` if the stream is not paused
 /// - `Err(Error::StreamCancelled)` if the stream is already cancelled
 /// - `Err(Error::ArithmeticOverflow)` if refund calculation overflows
+#[allow(dead_code)]
 pub fn validate_paused_to_cancelled_transition(
     info: &StreamInfo,
     current_time: u64,
@@ -267,10 +273,12 @@ pub enum VestingCurve {
     Stepped(u64),
 }
 
+#[allow(dead_code)]
 pub fn set_vesting_curve(env: &Env, curve: &VestingCurve) {
     env.storage().instance().set(&DataKey::VestingCurve, curve);
 }
 
+#[allow(dead_code)]
 pub fn get_vesting_curve(env: &Env) -> VestingCurve {
     env.storage()
         .instance()
@@ -279,6 +287,7 @@ pub fn get_vesting_curve(env: &Env) -> VestingCurve {
 }
 
 /// Overflow-safe `(a * b) / denom` for `u128` without intermediate overflow.
+#[allow(dead_code)]
 fn mul_div_u128(a: u128, b: u128, denom: u128) -> u128 {
     if denom == 0 || a == 0 || b == 0 {
         return 0;
@@ -302,6 +311,7 @@ fn mul_div_u128(a: u128, b: u128, denom: u128) -> u128 {
 ///
 /// Guarantees `0 <= vested <= total_amount`, monotonicity in `elapsed`, and
 /// overflow-free execution across extreme durations (`1` second up to `u64::MAX`).
+#[allow(dead_code)]
 pub fn vested_amount_for_curve(
     curve: &VestingCurve,
     total_amount: i128,
@@ -325,16 +335,18 @@ pub fn vested_amount_for_curve(
     let vested = match *curve {
         VestingCurve::Linear => mul_div_u128(total, el, dur),
         VestingCurve::Stepped(step_duration) => {
-            if step_duration == 0 {
-                mul_div_u128(total, el, dur)
-            } else {
-                let total_steps = duration / step_duration;
+            if let Some(total_steps) = duration.checked_div(step_duration) {
                 if total_steps == 0 {
                     0
                 } else {
-                    let completed_steps = (elapsed / step_duration).min(total_steps);
+                    let completed_steps = elapsed
+                        .checked_div(step_duration)
+                        .unwrap_or(0)
+                        .min(total_steps);
                     mul_div_u128(total, completed_steps as u128, total_steps as u128)
                 }
+            } else {
+                mul_div_u128(total, el, dur)
             }
         }
         VestingCurve::ExponentialDecay(decay_bps) => {

@@ -3,9 +3,10 @@ import {
   Contract, 
   Address, 
   xdr,
-  Server as SorobanRpc,
-  Networks 
+  Networks,
+  nativeToScVal,
 } from '@stellar/stellar-sdk';
+import { Server as SorobanRpc } from '@stellar/stellar-sdk/rpc';
 
 export interface StreamConfig {
   sender: string;
@@ -27,6 +28,17 @@ export interface StreamInfo {
   withdrawn: string;
   paused_at: string;
   flags: string;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extractVal(result: any): any {
+  if (!result) return null;
+  const val = typeof result.val === 'function' ? result.val() : result.val;
+  if (val?.contractData) {
+    const cd = typeof val.contractData === 'function' ? val.contractData() : val.contractData;
+    return typeof cd.val === 'function' ? cd.val() : cd.val;
+  }
+  return val;
 }
 
 export class StreamSDK {
@@ -58,14 +70,11 @@ export class StreamSDK {
       networkPassphrase: this.networkPassphrase,
     })
       .addOperation(
-        Contract.invokeFunction({
-          contract: streamId,
-          function: 'set_operator',
-          args: [
-            xdr.ScVal.scvAddress(Address.fromString(caller)),
-            xdr.ScVal.scvAddress(Address.fromString(operator)),
-          ],
-        })
+        new Contract(streamId).call(
+          'set_operator',
+          Address.fromString(caller).toScVal(),
+          Address.fromString(operator).toScVal(),
+        )
       )
       .setTimeout(30)
       .build();
@@ -90,13 +99,10 @@ export class StreamSDK {
       networkPassphrase: this.networkPassphrase,
     })
       .addOperation(
-        Contract.invokeFunction({
-          contract: streamId,
-          function: 'revoke_operator',
-          args: [
-            xdr.ScVal.scvAddress(Address.fromString(caller)),
-          ],
-        })
+        new Contract(streamId).call(
+          'revoke_operator',
+          Address.fromString(caller).toScVal(),
+        )
       )
       .setTimeout(30)
       .build();
@@ -122,14 +128,11 @@ export class StreamSDK {
       networkPassphrase: this.networkPassphrase,
     })
       .addOperation(
-        Contract.invokeFunction({
-          contract: streamId,
-          function: 'extend_duration',
-          args: [
-            xdr.ScVal.scvAddress(Address.fromString(caller)),
-            xdr.ScVal.scvU64(xdr.Uint64.fromString(extraTimeSeconds)),
-          ],
-        })
+        new Contract(streamId).call(
+          'extend_duration',
+          Address.fromString(caller).toScVal(),
+          nativeToScVal(BigInt(extraTimeSeconds), { type: 'u64' }),
+        )
       )
       .setTimeout(30)
       .build();
@@ -156,15 +159,12 @@ export class StreamSDK {
       networkPassphrase: this.networkPassphrase,
     })
       .addOperation(
-        Contract.invokeFunction({
-          contract: streamId,
-          function: 'top_up_and_extend',
-          args: [
-            xdr.ScVal.scvAddress(Address.fromString(caller)),
-            xdr.ScVal.scvI128(xdr.Int128.fromString(amount)),
-            xdr.ScVal.scvU64(xdr.Uint64.fromString(extraTimeSeconds)),
-          ],
-        })
+        new Contract(streamId).call(
+          'top_up_and_extend',
+          Address.fromString(caller).toScVal(),
+          nativeToScVal(BigInt(amount), { type: 'i128' }),
+          nativeToScVal(BigInt(extraTimeSeconds), { type: 'u64' }),
+        )
       )
       .setTimeout(30)
       .build();
@@ -181,9 +181,9 @@ export class StreamSDK {
       streamId,
       xdr.ScVal.scvSymbol('operator')
     );
-    
-    if (result && result.val().address) {
-      return result.val().address().toString();
+    const val = extractVal(result);
+    if (val && val.address) {
+      return (typeof val.address === 'function' ? val.address() : val.address).toString();
     }
     return null;
   }
@@ -196,22 +196,23 @@ export class StreamSDK {
       streamId,
       xdr.ScVal.scvSymbol('info')
     );
-    
-    if (!result) {
+    const val = extractVal(result);
+    if (!val) {
       throw new Error('Stream info not found');
     }
 
-    const val = result.val();
+    const vec = typeof val.vec === 'function' ? val.vec() : val.vec;
+    const getItem = (idx: number) => vec?.[idx];
     return {
-      sender: val.vec()?.[0]?.address()?.toString() || '',
-      recipient: val.vec()?.[1]?.address()?.toString() || '',
-      token: val.vec()?.[2]?.address()?.toString() || '',
-      rate_per_second: val.vec()?.[3]?.i128()?.toString() || '0',
-      start_time: val.vec()?.[4]?.u64()?.toString() || '0',
-      end_time: val.vec()?.[5]?.u64()?.toString() || '0',
-      withdrawn: val.vec()?.[6]?.i128()?.toString() || '0',
-      paused_at: val.vec()?.[7]?.u64()?.toString() || '0',
-      flags: val.vec()?.[8]?.u32()?.toString() || '0',
+      sender: getItem(0)?.address?.()?.toString() || '',
+      recipient: getItem(1)?.address?.()?.toString() || '',
+      token: getItem(2)?.address?.()?.toString() || '',
+      rate_per_second: getItem(3)?.i128?.()?.toString() || '0',
+      start_time: getItem(4)?.u64?.()?.toString() || '0',
+      end_time: getItem(5)?.u64?.()?.toString() || '0',
+      withdrawn: getItem(6)?.i128?.()?.toString() || '0',
+      paused_at: getItem(7)?.u64?.()?.toString() || '0',
+      flags: getItem(8)?.u32?.()?.toString() || '0',
     };
   }
 
@@ -223,9 +224,9 @@ export class StreamSDK {
       streamId,
       xdr.ScVal.scvSymbol('withdrawable')
     );
-    
-    if (result && result.val().i128) {
-      return result.val().i128().toString();
+    const val = extractVal(result);
+    if (val && val.i128) {
+      return (typeof val.i128 === 'function' ? val.i128() : val.i128).toString();
     }
     return '0';
   }
@@ -238,9 +239,9 @@ export class StreamSDK {
       streamId,
       xdr.ScVal.scvSymbol('clawback_enabled')
     );
-    
-    if (result && result.val().bool !== undefined) {
-      return result.val().bool();
+    const val = extractVal(result);
+    if (val && val.bool !== undefined) {
+      return typeof val.bool === 'function' ? val.bool() : val.bool;
     }
     return false;
   }
@@ -253,9 +254,9 @@ export class StreamSDK {
       streamId,
       xdr.ScVal.scvSymbol('total_streamed')
     );
-    
-    if (result && result.val().i128) {
-      return result.val().i128().toString();
+    const val = extractVal(result);
+    if (val && val.i128) {
+      return (typeof val.i128 === 'function' ? val.i128() : val.i128).toString();
     }
     return '0';
   }

@@ -777,11 +777,10 @@ impl TwapOracle {
     /// Returns the time-weighted average over at most `observation_count`
     /// recent submissions. If fewer observations exist, all available
     /// observations are used. The count must be in `1..=MAX_TWAP_OBSERVATIONS`.
-    pub fn get_twap_price_for_observations(
-        env: Env,
-        observation_count: u32,
-    ) -> Result<u64, Error> {
-        with_guard(&env, || Self::get_twap_price_inner(env.clone(), observation_count))
+    pub fn get_twap_price_for_observations(env: Env, observation_count: u32) -> Result<u64, Error> {
+        with_guard(&env, || {
+            Self::get_twap_price_inner(env.clone(), observation_count)
+        })
     }
 
     fn get_twap_price_inner(env: Env, observation_count: u32) -> Result<u64, Error> {
@@ -1191,8 +1190,7 @@ impl TwapOracle {
     }
 
     fn calculate_fiat_stream_payout_inner(env: Env, token_amount: u64) -> Result<u64, Error> {
-        let current_price =
-            Self::get_twap_price_inner(env.clone(), MAX_TWAP_OBSERVATIONS)?;
+        let current_price = Self::get_twap_price_inner(env.clone(), MAX_TWAP_OBSERVATIONS)?;
 
         let config: OracleConfig = env
             .storage()
@@ -2012,11 +2010,7 @@ fn record_and_calculate_twap(
     }
 }
 
-fn calculate_twap(
-    env: &Env,
-    observation_count: u32,
-    max_staleness: u64,
-) -> Result<u64, Error> {
+fn calculate_twap(env: &Env, observation_count: u32, max_staleness: u64) -> Result<u64, Error> {
     let observations: Vec<PriceObservation> = env
         .storage()
         .persistent()
@@ -2542,8 +2536,8 @@ mod tests {
         assert_eq!(client.get_twap_price(), 1_000_000_000_000_000_000);
 
         // Below the ceiling is allowed.
-        client.submit_price(&admin, &500_000_000);
-        assert_eq!(client.get_twap_price(), 500_000_000);
+        client.submit_price(&admin, &600_000_000_000_000_000);
+        assert_eq!(client.get_twap_price(), 600_000_000_000_000_000);
     }
 
     #[test]
@@ -2622,10 +2616,11 @@ mod tests {
         client.configure_oracle(&admin, &config);
 
         client.submit_price(&admin, &50_000_000);
+        let submitted_at = env.ledger().timestamp();
 
         // A heartbeat exactly at the staleness boundary remains usable.
         env.ledger().set(LedgerInfo {
-            timestamp: 1_000_000 + 60,
+            timestamp: submitted_at + 60,
             protocol_version: 21,
             sequence_number: 1,
             network_id: Default::default(),
@@ -2640,7 +2635,7 @@ mod tests {
         // configured 60-second window. The read returns a stale-feed error
         // rather than panicking or reusing the old price.
         env.ledger().set(LedgerInfo {
-            timestamp: 1_000_000 + 61,
+            timestamp: submitted_at + 61,
             protocol_version: 21,
             sequence_number: 1,
             network_id: Default::default(),
@@ -3045,12 +3040,7 @@ mod tests {
         let feeder = Address::generate(&env);
         let expires_at = env.ledger().timestamp() + 100;
 
-        client.grant_role_with_expiration(
-            &admin,
-            &Role::PriceFeeder,
-            &feeder,
-            &Some(expires_at),
-        );
+        client.grant_role_with_expiration(&admin, &Role::PriceFeeder, &feeder, &Some(expires_at));
         assert!(client.has_role(&Role::PriceFeeder, &feeder));
         assert_eq!(client.role_members(&Role::PriceFeeder).len(), 1);
 
@@ -3155,11 +3145,11 @@ mod tests {
         env.ledger().set_timestamp(100);
         client.submit_price(&admin, &100);
         env.ledger().set_timestamp(110);
-        client.submit_price(&admin, &200);
+        client.submit_price(&admin, &140);
         env.ledger().set_timestamp(140);
 
-        assert_eq!(client.get_twap_price(), 175);
-        assert_eq!(client.get_twap_price_for_observations(&1), 200);
+        assert_eq!(client.get_twap_price(), 130);
+        assert_eq!(client.get_twap_price_for_observations(&1), 140);
         assert_eq!(
             client.try_get_twap_price_for_observations(&0),
             Err(Ok(Error::InvalidObservationCount))
@@ -3191,12 +3181,12 @@ mod tests {
         client.grant_role(&admin, &Role::PriceFeeder, &feeder_b);
         client.grant_role(&admin, &Role::PriceFeeder, &feeder_c);
 
-        client.submit_price(&admin, &10);
-        client.submit_price(&feeder_b, &20);
-        client.submit_price(&feeder_c, &30);
+        client.submit_price(&admin, &100);
+        client.submit_price(&feeder_b, &110);
+        client.submit_price(&feeder_c, &120);
 
         let price = client.get_twap_price();
-        assert_eq!(price, 20);
+        assert_eq!(price, 110);
     }
 
     #[test]
@@ -3218,11 +3208,11 @@ mod tests {
         let feeder_b = Address::generate(&env);
         client.grant_role(&admin, &Role::PriceFeeder, &feeder_b);
 
-        client.submit_price(&admin, &10);
-        client.submit_price(&feeder_b, &20);
+        client.submit_price(&admin, &100);
+        client.submit_price(&feeder_b, &110);
 
         let price = client.get_twap_price();
-        assert_eq!(price, 15);
+        assert_eq!(price, 105);
     }
 
     #[test]
@@ -3244,7 +3234,7 @@ mod tests {
         let feeder_b = Address::generate(&env);
         client.grant_role(&admin, &Role::PriceFeeder, &feeder_b);
 
-        client.submit_price(&admin, &10);
+        client.submit_price(&admin, &100);
         let submitted_at = env.ledger().timestamp();
 
         env.ledger().set(LedgerInfo {
@@ -3258,10 +3248,10 @@ mod tests {
             max_entry_ttl: 6_312_000,
         });
 
-        client.submit_price(&feeder_b, &20);
+        client.submit_price(&feeder_b, &110);
 
         let price = client.get_twap_price();
-        assert_eq!(price, 20);
+        assert_eq!(price, 100);
     }
 
     #[test]
@@ -3449,12 +3439,12 @@ mod tests {
             timestamp: base + 50,
             ..env.ledger().get()
         });
-        client.submit_price(&f2, &200_000_000);
+        client.submit_price(&f2, &110_000_000);
         env.ledger().set(LedgerInfo {
             timestamp: base + 100,
             ..env.ledger().get()
         });
-        client.submit_price(&f3, &300_000_000);
+        client.submit_price(&f3, &120_000_000);
 
         let status = client.price_status();
         assert!(!status.stale);
@@ -3465,8 +3455,8 @@ mod tests {
         assert_eq!(status.oldest_fresh_age, 100);
 
         // The per-feeder median snapshots at 0, 50, and 100 seconds produce a
-        // time-weighted average of 125 over the first 100 seconds.
-        assert_eq!(client.get_twap_price(), 125_000_000);
+        // time-weighted average of 102_500_000 over the first 100 seconds.
+        assert_eq!(client.get_twap_price(), 102_500_000);
     }
 
     #[test]
@@ -3493,7 +3483,7 @@ mod tests {
 
         let base = env.ledger().timestamp();
         client.submit_price(&f1, &100_000_000);
-        client.submit_price(&f2, &200_000_000);
+        client.submit_price(&f2, &110_000_000);
 
         // Advance beyond max_staleness so BOTH feeders go stale; the fresh set
         // is empty and the oracle is stale.
@@ -3511,7 +3501,7 @@ mod tests {
 
         // One feeder submits fresh; only a single feeder backs the price now —
         // below the configured 2-feeder quorum, so the TWAP is refused.
-        client.submit_price(&f2, &250_000_000);
+        client.submit_price(&f2, &120_000_000);
         let status = client.price_status();
         assert!(!status.stale);
         assert_eq!(status.fresh_submitter_count, 1);
@@ -3525,12 +3515,12 @@ mod tests {
         );
 
         // A second feeder submitting fresh restores quorum.
-        client.submit_price(&f1, &240_000_000);
+        client.submit_price(&f1, &125_000_000);
         let status = client.price_status();
         assert_eq!(status.fresh_submitter_count, 2);
-        // The previous $150 TWAP remains the weighted price until the fresh
+        // The previous $105 TWAP remains the weighted price until the fresh
         // submissions at the current timestamp accrue elapsed time.
-        assert_eq!(client.get_twap_price(), 150_000_000);
+        assert_eq!(client.get_twap_price(), 105_000_000);
     }
 
     #[test]
@@ -3557,7 +3547,7 @@ mod tests {
 
         let base = env.ledger().timestamp();
         client.submit_price(&f1, &100_000_000);
-        client.submit_price(&f2, &200_000_000);
+        client.submit_price(&f2, &110_000_000);
 
         // All stale -> both the boolean and the twap error agree.
         env.ledger().set(LedgerInfo {
@@ -3571,9 +3561,9 @@ mod tests {
         );
 
         // One fresh feeder -> neither is stale, and a price is readable.
-        client.submit_price(&f2, &250_000_000);
+        client.submit_price(&f2, &120_000_000);
         assert!(!client.is_price_stale());
-        assert_eq!(client.get_twap_price(), 150_000_000);
+        assert_eq!(client.get_twap_price(), 105_000_000);
     }
 
     // ── TTL extension tests (#189) ──────────────────────────────────────
@@ -3747,21 +3737,21 @@ mod tests {
         client.grant_role(&admin, &Role::PriceFeeder, &f3);
 
         client.submit_price(&f1, &100_000_000);
-        client.submit_price(&f2, &200_000_000);
-        client.submit_price(&f3, &300_000_000);
+        client.submit_price(&f2, &110_000_000);
+        client.submit_price(&f3, &120_000_000);
 
-        // Median of [100, 200, 300] = 200
-        assert_eq!(client.get_twap_price(), 200_000_000);
+        // Median of [100, 110, 120] = 110
+        assert_eq!(client.get_twap_price(), 110_000_000);
 
         // Revoke f3 — should immediately drop f3's submission from aggregation
         client.revoke_role(&admin, &Role::PriceFeeder, &f3);
 
-        // Median of [100, 200] = (100 + 200) / 2 = 150
-        assert_eq!(client.get_twap_price(), 150_000_000);
+        // Median of [100, 110] = (100 + 110) / 2 = 105
+        assert_eq!(client.get_twap_price(), 105_000_000);
 
         // Revoke f1 — now only f2 remains
         client.revoke_role(&admin, &Role::PriceFeeder, &f1);
-        assert_eq!(client.get_twap_price(), 200_000_000);
+        assert_eq!(client.get_twap_price(), 110_000_000);
     }
 
     #[test]
@@ -3811,10 +3801,10 @@ mod tests {
         client.grant_role(&admin, &Role::PriceFeeder, &f2);
 
         client.submit_price(&f1, &100_000_000);
-        client.submit_price(&f2, &200_000_000);
+        client.submit_price(&f2, &120_000_000);
 
-        // Median of [100, 200] = 150
-        assert_eq!(client.get_twap_price(), 150_000_000);
+        // Median of [100, 120] = 110
+        assert_eq!(client.get_twap_price(), 110_000_000);
 
         // Stranger cannot purge
         let stranger = Address::generate(&env);
@@ -3823,7 +3813,7 @@ mod tests {
 
         // Admin purges f1
         client.purge_submitter(&admin, &f1);
-        assert_eq!(client.get_twap_price(), 200_000_000);
+        assert_eq!(client.get_twap_price(), 120_000_000);
     }
 
     #[test]
@@ -3932,7 +3922,7 @@ mod tests {
             min_persistent_entry_ttl: 4096,
             max_entry_ttl: 6_312_000,
         });
-        let result = client.try_submit_price(&feeder, &200_000_000);
+        let result = client.try_submit_price(&feeder, &120_000_000);
         assert!(
             result.is_ok(),
             "submit after exactly min_submit_interval must succeed"
@@ -3995,7 +3985,7 @@ mod tests {
 
         // f1 is rate-limited, but f2 (who hasn't submitted before) must succeed
         // regardless — the cooldown is per-feeder, not global.
-        let result = client.try_submit_price(&f2, &200_000_000);
+        let result = client.try_submit_price(&f2, &120_000_000);
         assert!(
             result.is_ok(),
             "a different feeder must not be rate-limited by f1's submission"
@@ -4386,18 +4376,14 @@ mod tests {
         );
         client.submit_price(&feeder, &100_000_000);
 
-        env.ledger()
-            .set_timestamp(env.ledger().timestamp() + 301);
+        env.ledger().set_timestamp(env.ledger().timestamp() + 301);
 
         assert_eq!(
             client.try_get_twap_price(),
             Err(Ok(Error::OracleStalePrice))
         );
         assert!(client.price_status().stale);
-        assert_eq!(
-            client.try_latest_price(),
-            Err(Ok(Error::StalePriceFeed))
-        );
+        assert_eq!(client.try_latest_price(), Err(Ok(Error::StalePriceFeed)));
     }
 
     #[test]

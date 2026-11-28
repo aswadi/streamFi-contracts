@@ -230,9 +230,10 @@ pub fn execute_fee_update(env: &Env) -> Result<(), Error> {
         .get(&crate::storage::DataKey::ProtocolFeeBps)
         .unwrap_or(30);
 
-    env.storage()
-        .instance()
-        .set(&crate::storage::DataKey::ProtocolFeeBps, &proposal.proposed_fee_bps);
+    env.storage().instance().set(
+        &crate::storage::DataKey::ProtocolFeeBps,
+        &proposal.proposed_fee_bps,
+    );
     env.storage()
         .instance()
         .remove(&crate::storage::DataKey::PendingFeeUpdate);
@@ -257,9 +258,10 @@ pub fn propose_fee_collector_update(env: &Env, proposed_collector: &Address) -> 
         proposed_at_ledger: current_ledger,
         eta_ledger,
     };
-    env.storage()
-        .instance()
-        .set(&crate::storage::DataKey::PendingFeeCollectorUpdate, &proposal);
+    env.storage().instance().set(
+        &crate::storage::DataKey::PendingFeeCollectorUpdate,
+        &proposal,
+    );
     crate::events::fee_collector_update_proposed(env, proposed_collector, eta_ledger);
     Ok(eta_ledger)
 }
@@ -283,9 +285,10 @@ pub fn execute_fee_collector_update(env: &Env) -> Result<(), Error> {
         .get::<_, Address>(&crate::storage::DataKey::FeeCollectorAddress)
         .ok_or(Error::NotInitialized)?;
 
-    env.storage()
-        .instance()
-        .set(&crate::storage::DataKey::FeeCollectorAddress, &proposal.proposed_collector);
+    env.storage().instance().set(
+        &crate::storage::DataKey::FeeCollectorAddress,
+        &proposal.proposed_collector,
+    );
     env.storage()
         .instance()
         .remove(&crate::storage::DataKey::PendingFeeCollectorUpdate);
@@ -330,6 +333,7 @@ mod tests {
             voting_period_ledgers: 17_280,
             proposal_stake_token: None,
             min_proposal_stake: 0,
+            timelock_delay_secs: 0,
         }
     }
 
@@ -452,7 +456,10 @@ mod tests {
         env.mock_all_auths();
         let contract_id = env.register_contract(None, DripFactory);
         let client = DripFactoryClient::new(env, &contract_id);
-        client.initialize(&BytesN::from_array(env, &[1u8; 32]), &Address::generate(env));
+        client.initialize(
+            &BytesN::from_array(env, &[1u8; 32]),
+            &Address::generate(env),
+        );
         (contract_id, client)
     }
 
@@ -530,7 +537,9 @@ mod tests {
         let (contract_id, client) = factory(&env);
         // Simulate a factory initialised before version history existed.
         env.as_contract(&contract_id, || {
-            env.storage().instance().remove(&DataKey::WasmVersionHistory);
+            env.storage()
+                .instance()
+                .remove(&DataKey::WasmVersionHistory);
         });
 
         client.upgrade_stream_wasm(&BytesN::from_array(&env, &[2u8; 32]));

@@ -1878,21 +1878,24 @@ fn default_asset_revocation_stops_deposits_not_withdrawals() {
 fn test_depositor_token_balance_tracking() {
     let s = Setup::new(1_000_000);
     assert_eq!(
-        s.client.get_depositor_token_balance(&s.owner, &s.token.address),
+        s.client
+            .get_depositor_token_balance(&s.owner, &s.token.address),
         0
     );
 
     // Deposit updates depositor token balance
     s.client.deposit(&s.owner, &500);
     assert_eq!(
-        s.client.get_depositor_token_balance(&s.owner, &s.token.address),
+        s.client
+            .get_depositor_token_balance(&s.owner, &s.token.address),
         500
     );
 
     // Further deposit accumulates
     s.client.deposit(&s.owner, &250);
     assert_eq!(
-        s.client.get_depositor_token_balance(&s.owner, &s.token.address),
+        s.client
+            .get_depositor_token_balance(&s.owner, &s.token.address),
         750
     );
 
@@ -1906,7 +1909,8 @@ fn test_depositor_token_balance_tracking() {
     let recipient = Address::generate(&s.env);
     s.client.withdraw(&s.owner, &recipient, &300);
     assert_eq!(
-        s.client.get_depositor_token_balance(&s.owner, &s.token.address),
+        s.client
+            .get_depositor_token_balance(&s.owner, &s.token.address),
         450
     );
 }
@@ -2026,18 +2030,22 @@ fn test_min_deposit_amount_threshold_enforcement() {
     // Non-owner cannot configure min deposit amount
     let stranger = Address::generate(&s.env);
     assert_eq!(
-        s.client.try_set_min_deposit_amount(&stranger, &s.token.address, &100),
+        s.client
+            .try_set_min_deposit_amount(&stranger, &s.token.address, &100),
         Err(Ok(Error::NotAuthorized))
     );
 
     // Negative min deposit amount is rejected
     assert_eq!(
-        s.client.try_set_min_deposit_amount(&s.owner, &s.token.address, &-5),
+        s.client
+            .try_set_min_deposit_amount(&s.owner, &s.token.address, &-5),
         Err(Ok(Error::InvalidAmount))
     );
 
     // Owner configures min deposit to 100
-    let res = s.client.try_set_min_deposit_amount(&s.owner, &s.token.address, &100);
+    let res = s
+        .client
+        .try_set_min_deposit_amount(&s.owner, &s.token.address, &100);
     assert!(res.is_ok());
     assert_eq!(s.client.get_min_deposit_amount(&s.token.address), 100);
     assert_eq!(s.client.min_deposit_amount(&s.token.address), 100);
@@ -2206,11 +2214,13 @@ fn zero_balance_removes_persistent_balance_entries() {
         .withdraw_token(&s.owner, &s.token.address, &recipient, &100);
 
     assert_eq!(
-        s.client.get_token_account_balance(&s.token.address, &s.owner),
+        s.client
+            .get_token_account_balance(&s.token.address, &s.owner),
         0
     );
     assert_eq!(
-        s.client.get_depositor_token_balance(&s.owner, &s.token.address),
+        s.client
+            .get_depositor_token_balance(&s.owner, &s.token.address),
         0
     );
     let contract = s.client.address.clone();
@@ -2239,7 +2249,6 @@ fn token_vault_balance_reports_holdings_per_token() {
     );
 }
 
-
 // ── Vault balance reconciliation under concurrent operations ────────────────
 
 #[test]
@@ -2263,7 +2272,7 @@ fn vault_balance_reconciliation_concurrent_deposit_and_pause() {
     let result = s.client.try_deposit(&s.owner, &200);
 
     // Deposit attempt must reject due to pause
-    assert_eq!(result, Err(Ok(Error::ContractPaused)));
+    assert_eq!(result, Err(Ok(Error::VaultPaused)));
 
     // Verify ledger consistency: vault balance unchanged
     assert_eq!(s.client.balance(), vault_ledger_before);
@@ -2313,7 +2322,7 @@ fn vault_balance_reconciliation_emergency_drain_consistency() {
 
     // Attempt to withdraw during pause — must fail and preserve state
     let withdraw_result = s.client.try_withdraw(&s.owner, &recipient, &100);
-    assert_eq!(withdraw_result, Err(Ok(Error::ContractPaused)));
+    assert_eq!(withdraw_result, Err(Ok(Error::VaultPaused)));
 
     // Ledger must remain consistent: no partial drain
     assert_eq!(s.client.balance(), initial_balance);

@@ -2764,7 +2764,8 @@ impl DripStream {
                 let remaining_secs = info.end_time.saturating_sub(env.ledger().timestamp());
                 let remaining_ledgers = remaining_secs
                     .div_ceil(ttl::SECONDS_PER_LEDGER)
-                    .min(ttl::MAX_TTL_LEDGERS as u64) as u32;
+                    .min(ttl::MAX_TTL_LEDGERS as u64)
+                    as u32;
                 return current_ledger.saturating_add(remaining_ledgers);
             }
         }
@@ -2800,9 +2801,7 @@ impl DripStream {
             delegate: delegate.clone(),
             expires_at,
         };
-        env.storage()
-            .instance()
-            .set(&DataKey::CancelDelegate, &cfg);
+        env.storage().instance().set(&DataKey::CancelDelegate, &cfg);
         env.events().publish(
             (Symbol::new(&env, "cancel_delegate_set"), caller),
             (delegate, expires_at),
@@ -2838,8 +2837,6 @@ impl DripStream {
         env.storage()
             .instance()
             .get::<_, CancelDelegateConfig>(&DataKey::CancelDelegate)
-            .is_some_and(|cfg| {
-                cfg.delegate == caller && env.ledger().timestamp() <= cfg.expires_at
-            })
+            .is_some_and(|cfg| cfg.delegate == caller && env.ledger().timestamp() <= cfg.expires_at)
     }
 }

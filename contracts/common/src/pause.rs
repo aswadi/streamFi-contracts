@@ -353,7 +353,8 @@ impl PauseFlags {
     /// Blocks deployment of new stream contracts.
     pub const PAUSE_CREATIONS: Self = Self(1 << 2);
     /// Every defined flag set together.
-    pub const ALL: Self = Self(Self::PAUSE_DEPOSITS.0 | Self::PAUSE_WITHDRAWALS.0 | Self::PAUSE_CREATIONS.0);
+    pub const ALL: Self =
+        Self(Self::PAUSE_DEPOSITS.0 | Self::PAUSE_WITHDRAWALS.0 | Self::PAUSE_CREATIONS.0);
 
     /// No flags set: nothing is paused.
     pub const fn empty() -> Self {
@@ -655,9 +656,7 @@ mod tests {
             env.storage().instance().set(&PAUSED, &true);
             assert!(is_paused(&env, &PAUSED));
             assert_eq!(
-                get_pause_state(&env, &PAUSED)
-                    .unwrap()
-                    .max_duration,
+                get_pause_state(&env, &PAUSED).unwrap().max_duration,
                 Some(DEFAULT_MAX_PAUSE_DURATION)
             );
             assert_eq!(
@@ -665,8 +664,7 @@ mod tests {
                 Err(PausedError::ContractPaused)
             );
 
-            env.ledger()
-                .set_timestamp(DEFAULT_MAX_PAUSE_DURATION);
+            env.ledger().set_timestamp(DEFAULT_MAX_PAUSE_DURATION);
             assert!(!is_paused(&env, &PAUSED));
 
             env.storage().instance().set(&PAUSED, &false);
@@ -678,7 +676,7 @@ mod tests {
 
 #[cfg(test)]
 mod pause_flag_tests {
-    use super::PauseFlags;
+    use super::{require_operation_not_paused, PauseFlags, PauseOperation, PausedError};
 
     #[test]
     fn flags_are_distinct_single_bits_and_all_covers_them() {
@@ -771,4 +769,3 @@ mod pause_flag_tests {
         }
     }
 }
- 

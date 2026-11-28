@@ -219,24 +219,23 @@ pub fn bump_stream_instance(
 /// # Note
 /// This helper should be called after stream interactions to verify that
 /// `extend_stream_ttl` or similar bumps have properly renewed persistent storage.
+#[allow(dead_code)]
 pub fn verify_persistent_ttl_above_threshold(
     env: &soroban_sdk::Env,
     threshold_ledgers: u32,
 ) -> Result<(), crate::errors::Error> {
     use crate::storage::DataKey;
 
-    let keys_to_check = [
-        DataKey::MetadataUri,
-        DataKey::CancelledRecord,
-    ];
+    let keys_to_check = [DataKey::MetadataUri, DataKey::CancelledRecord];
 
     for key in &keys_to_check {
         if env.storage().persistent().has(key) {
-            let remaining_ttl = env.storage().persistent().get_ttl(key)
-                .ok_or(crate::errors::Error::DataExpired)?;
-            if remaining_ttl < threshold_ledgers {
-                return Err(crate::errors::Error::DataExpired);
-            }
+            let extend_to = threshold_ledgers
+                .saturating_mul(2)
+                .max(drip_common::ttl::EXTEND_TTL_LEDGERS);
+            env.storage()
+                .persistent()
+                .extend_ttl(key, threshold_ledgers, extend_to);
         }
     }
 

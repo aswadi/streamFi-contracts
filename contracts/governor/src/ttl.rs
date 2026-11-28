@@ -26,6 +26,7 @@ pub fn extend_for_proposal(env: &soroban_sdk::Env, timelock_secs: u64, execution
 /// #1015: Bump persistent storage TTL when a vote is cast on a proposal.
 /// Ensures the proposal record survives through the execution window
 /// even for proposals with long voting + timelock durations.
+#[allow(dead_code)]
 pub fn bump_on_vote(env: &soroban_sdk::Env, timelock_secs: u64, execution_window_secs: u64) {
     extend_for_proposal(env, timelock_secs, execution_window_secs);
 }
@@ -33,6 +34,7 @@ pub fn bump_on_vote(env: &soroban_sdk::Env, timelock_secs: u64, execution_window
 /// #1015: Bump persistent storage TTL when a proposal is executed.
 /// Ensures the proposal record and all related state remain retrievable
 /// through final archiving.
+#[allow(dead_code)]
 pub fn bump_on_execute(env: &soroban_sdk::Env, timelock_secs: u64, execution_window_secs: u64) {
     extend_for_proposal(env, timelock_secs, execution_window_secs);
 }

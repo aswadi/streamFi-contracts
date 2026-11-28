@@ -155,6 +155,7 @@ name = "conduit-integration-tests"
 version = "0.1.0"
 dependencies = [
  "drip-batch-processor",
+ "drip-common",
  "drip-factory",
  "drip-governor",
  "drip-oracle",

@@ -7,8 +7,8 @@ mod tests;
 
 use drip_common::is_zero_address;
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN, Env,
-    IntoVal, Symbol, Vec,
+    contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, Bytes,
+    BytesN, Env, IntoVal, Symbol, Vec,
 };
 
 pub use ttl::MaintenanceReserve;
@@ -16,7 +16,7 @@ pub use ttl::MaintenanceReserve;
 /// Maximum number of transfers permitted in a single batch (Issue #677).
 ///
 /// Bounded to 30 to prevent transaction CPU instruction budget limits in Soroban host.
-pub const MAX_BATCH_SIZE: u32 = 50;
+pub const MAX_BATCH_SIZE: u32 = 30;
 
 /// Maximum batch limit alias for MAX_BATCH_SIZE (Issue #677).
 pub const MAX_BATCH_LIMIT: u32 = MAX_BATCH_SIZE;
@@ -44,7 +44,7 @@ pub const MAX_BATCH_LIMIT: u32 = MAX_BATCH_SIZE;
 ///   aggregate allowance before pulling funds via `transfer_from` (issue #925).
 /// - `5` — added admin-only `batch_pause` / `batch_resume` (issue #892) and a
 ///   `batch_metrics` event after every stream batch (issue #891).
-const VERSION: u32 = 6;
+const VERSION: u32 = 5;
 
 /// Instance-storage key space.
 ///
@@ -63,7 +63,7 @@ pub enum DataKey {
     /// Maintenance reserve for keeper gas rebate (Issue #817).
     MaintenanceReserve,
     /// #1018: batch idempotency nonce tracking (temporary storage).
-    BatchNonce(BytesN<32>),
+    BatchNonce(Bytes),
 }
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -122,7 +122,7 @@ pub struct BatchAtomicityParams {
     /// When set, the contract records the hash in temporary storage to
     /// prevent replay. Duplicate submissions with the same hash are rejected
     /// with `BatchNonceReplay` until the TTL expires.
-    pub idempotency_hash: Option<BytesN<32>>,
+    pub idempotency_hash: Option<Bytes>,
 }
 
 /// Individual execution status for an item in a batch execution (Issue #697).
@@ -203,6 +203,7 @@ fn event_batch_metrics(env: &Env, batch_type: Symbol, stream_count: u32, started
 /// Shared body of `batch_pause` / `batch_resume`: admin check, size cap,
 /// duplicate-skipping, then one call per unique stream. Any stream call that
 /// fails traps, so the whole batch reverts and no stream is left half-handled.
+#[allow(dead_code)]
 fn batch_emergency_toggle(
     env: &Env,
     admin: &Address,
@@ -843,11 +844,7 @@ impl BatchTransferProcessor {
     ///
     /// Iterates through streams and invokes `cancel` on each in a single atomic transaction.
     /// Reclaims remaining deposit balances back to the authorized sender/caller.
-    pub fn batch_cancel(
-        env: Env,
-        caller: Address,
-        stream_ids: Vec<Address>,
-    ) -> Result<u32, Error> {
+    pub fn batch_cancel(env: Env, caller: Address, stream_ids: Vec<Address>) -> Result<u32, Error> {
         if stream_ids.len() > MAX_BATCH_SIZE {
             return Err(Error::BatchTooLarge);
         }
@@ -897,7 +894,11 @@ impl BatchTransferProcessor {
             args.push_back(caller.to_val());
             if !allow_partial {
                 let _: () = env.invoke_contract(&stream_id, &Symbol::new(&env, "cancel"), args);
-                results.push_back(BatchResult { item_index: idx as u32, success: true, error_code: None });
+                results.push_back(BatchResult {
+                    item_index: idx as u32,
+                    success: true,
+                    error_code: None,
+                });
                 continue;
             }
             let res = env.try_invoke_contract::<(), soroban_sdk::Error>(
@@ -912,7 +913,11 @@ impl BatchTransferProcessor {
                 Err(Err(soroban_sdk::InvokeError::Contract(code))) => (false, Some(code)),
                 Err(Err(soroban_sdk::InvokeError::Abort)) => (false, Some(9999)),
             };
-            results.push_back(BatchResult { item_index: idx as u32, success, error_code });
+            results.push_back(BatchResult {
+                item_index: idx as u32,
+                success,
+                error_code,
+            });
         }
         env.events().publish(
             (Symbol::new(&env, "batch_cancelled"), caller),
@@ -1005,7 +1010,10 @@ impl BatchTransferProcessor {
         env.storage().temporary().remove(&DataKey::ReentrancyLock);
 
         env.events().publish(
-            (Symbol::new(&env, "batch_withdrawn_lenient"), env.current_contract_address()),
+            (
+                Symbol::new(&env, "batch_withdrawn_lenient"),
+                env.current_contract_address(),
+            ),
             (results.len(), stream_ids.len()),
         );
         event_batch_metrics(
@@ -1170,10 +1178,7 @@ impl BatchTransferProcessor {
     }
 
     /// Extend batch processor storage TTL to match target stream expiration (Issue #762).
-    pub fn bump_ttl_to_stream_expiration(
-        env: Env,
-        target_stream_ledger: u32,
-    ) {
+    pub fn bump_ttl_to_stream_expiration(env: Env, target_stream_ledger: u32) {
         ttl::bump_to_match_stream_expiration(&env, target_stream_ledger);
     }
 
@@ -1203,11 +1208,7 @@ impl BatchTransferProcessor {
     }
 
     /// Fund the batch processor maintenance reserve pool (Issue #817).
-    pub fn fund_maintenance_reserve(
-        env: Env,
-        funder: Address,
-        amount: i128,
-    ) -> Result<(), Error> {
+    pub fn fund_maintenance_reserve(env: Env, funder: Address, amount: i128) -> Result<(), Error> {
         ttl::fund_maintenance_reserve(&env, &funder, amount)?;
         Ok(())
     }
@@ -1314,7 +1315,7 @@ impl BatchTransferProcessor {
         tk.transfer(&funder, &contract_addr, &total);
 
         let mut results = Vec::new(&env);
-        let mut all_ok = true;
+        let all_ok = true;
 
         for (idx, (recipient, amount)) in recipients.iter().zip(amounts.iter()).enumerate() {
             // In a real implementation, individual stream creation would go here.

@@ -1,7 +1,17 @@
-/// <reference types="react" />
 import React, { useState } from 'react';
-// @ts-ignore: Missing Apollo Client module/type declarations
-import { useQuery, useMutation, gql } from '@apollo/client';
+import { gql } from '@apollo/client';
+import { useQuery, useMutation } from '@apollo/client/react';
+
+export interface NotificationItem {
+  id: string;
+  message: string;
+  date: string;
+  status: string;
+}
+
+export interface NotificationsData {
+  notifications: NotificationItem[];
+}
 
 export const GET_NOTIFICATIONS = gql`
   query GetNotifications {
@@ -26,7 +36,7 @@ const TRIGGER_ACTION = gql`
 `;
 
 // Validation helper defined outside component to avoid recreation on every render.
-function validateNotificationMessage(message: string): string[] {
+export function validateNotificationMessage(message: string): string[] {
   const errors: string[] = [];
 
   if (!message || message.trim().length === 0) {
@@ -41,7 +51,7 @@ function validateNotificationMessage(message: string): string[] {
 }
 
 export const Notifications: React.FC = () => {
-  const { data, loading, error } = useQuery(GET_NOTIFICATIONS);
+  const { data, loading, error } = useQuery<NotificationsData>(GET_NOTIFICATIONS);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const [triggerAction, { loading: mutationLoading }] = useMutation(
@@ -67,6 +77,11 @@ export const Notifications: React.FC = () => {
     setValidationErrors([]);
 
     const message = 'Action completed successfully';
+    const errors = validateNotificationMessage(message);
+    if (errors.length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
 
     try {
       await triggerAction({
@@ -105,7 +120,7 @@ export const Notifications: React.FC = () => {
       </button>
 
       <ul className="notification-list">
-        {data?.notifications?.map((notification: any) => (
+        {data?.notifications?.map((notification: NotificationItem) => (
           <li key={notification.id} className="notification-item">
             <span>{notification.message}</span>
             <span>{notification.date}</span>

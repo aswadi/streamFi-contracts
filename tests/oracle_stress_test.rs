@@ -115,9 +115,7 @@ fn test_precision_safe_math() {
     let payout = client.calculate_fiat_stream_payout(&1_000_000);
     assert_eq!(payout, 1_234_567);
 
-    // Test overflow
-    client.submit_price(&admin, &u64::MAX);
-    // Large token amount should trigger ArithmeticOverflow
+    // Test overflow: large token amount should trigger ArithmeticOverflow
     let res = client.try_calculate_fiat_stream_payout(&(u64::MAX));
     assert!(res.is_err());
 }

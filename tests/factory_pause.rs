@@ -283,7 +283,10 @@ fn pause_deposits_blocks_creation_but_not_withdrawals() {
     assert!(!client.is_paused());
     assert_eq!(try_create!(&env, &client), Err(Ok(Error::ContractPaused)));
     // Withdrawals stay open under a deposit lock.
-    assert_eq!(client.pause_flags() & PauseFlags::PAUSE_WITHDRAWALS.bits(), 0);
+    assert_eq!(
+        client.pause_flags() & PauseFlags::PAUSE_WITHDRAWALS.bits(),
+        0
+    );
 }
 
 #[test]
@@ -330,7 +333,10 @@ fn creation_only_level_blocks_creation_and_keeps_withdrawals_open() {
 
     let expected = PauseFlags::PAUSE_DEPOSITS.union(PauseFlags::PAUSE_CREATIONS);
     assert_eq!(client.pause_flags(), expected.bits());
-    assert_eq!(client.pause_flags() & PauseFlags::PAUSE_WITHDRAWALS.bits(), 0);
+    assert_eq!(
+        client.pause_flags() & PauseFlags::PAUSE_WITHDRAWALS.bits(),
+        0
+    );
     assert!(client.is_paused());
     assert_eq!(try_create!(&env, &client), Err(Ok(Error::ContractPaused)));
 }

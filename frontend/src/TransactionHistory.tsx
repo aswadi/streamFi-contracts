@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useQuery, useMutation, gql } from '@apollo/client';
+import { gql } from '@apollo/client';
+import { useQuery, useMutation } from '@apollo/client/react';
 
 const MUTATION_TIMEOUT_MS = 10_000;
 const TRANSACTION_TIMEOUT_MS = 10_000;
@@ -30,8 +31,19 @@ interface TransactionHistoryProps {
   onRefreshNeeded?: () => void;
 }
 
+interface Transaction {
+  id: string;
+  amount: number;
+  date: string;
+  status: string;
+}
+
+interface TransactionsData {
+  transactions: Transaction[];
+}
+
 export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ onRefreshNeeded }) => {
-  const { data, loading, error } = useQuery(GET_TRANSACTIONS);
+  const { data, loading, error } = useQuery<TransactionsData>(GET_TRANSACTIONS);
   const [timedOut, setTimedOut] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -80,7 +92,7 @@ export const TransactionHistory: React.FC<TransactionHistoryProps> = ({ onRefres
       {actionError && <p className="action-error">{actionError}</p>}
 
       <ul className="transaction-list">
-        {data?.transactions?.map((tx: any) => (
+        {data?.transactions?.map((tx: Transaction) => (
           <li key={tx.id} className="transaction-item">
             <span>{tx.date}</span>
             <span>${tx.amount}</span>

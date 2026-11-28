@@ -1,6 +1,7 @@
 {
   "name": "frontend",
   "version": "1.0.0",
+  "type": "module",
   "description": "",
   "main": "index.js",
   "directories": {
@@ -22,10 +23,11 @@
     "graphql": "^16.14.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "typescript": "^7.0.2"
+    "typescript": "^5.7.2"
   },
   "devDependencies": {
     "@testing-library/react": "^16.1.0",
+    "@types/node": "^26.6.11",
     "@typescript-eslint/eslint-plugin": "^8.19.0",
     "@typescript-eslint/parser": "^8.19.0",
     "eslint": "^9.17.0",

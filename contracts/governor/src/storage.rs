@@ -1,4 +1,4 @@
-use soroban_sdk::{contracttype, Address, Env, String, Vec};
+use soroban_sdk::{contracttype, Address, Bytes, Env, String, Vec};
 
 /// Proposal status.
 #[contracttype]
@@ -27,7 +27,7 @@ pub struct Action {
     /// Function selector/name to invoke on the target contract.
     pub function: String,
     /// Serialized parameters for the action execution.
-    pub params: Vec<u8>,
+    pub params: Bytes,
 }
 
 /// Historical token balance / voting weight checkpoint at a specific ledger sequence.
@@ -174,6 +174,10 @@ pub enum DataKey {
     AdminCount,
     /// Emergency-pause flag. When `true`, parameter writes are blocked.
     Paused,
+    /// Optional M-of-N multisig threshold for emergency responders (#1013).
+    EmergencyMultisigThreshold,
+    /// Number of emergency signatures collected in temporary storage (#1013).
+    EmergencySignatures,
     /// Index of all accounts currently holding a given role.
     /// Maintained alongside `grant`/`revoke` so role membership can be
     /// enumerated on-chain without replaying every event from genesis.
@@ -226,6 +230,10 @@ pub enum DataKey {
     ProposalAbstainVotes(u64),
     /// Timelock delay in seconds between proposal creation and execution (Issue #967).
     TimelockDelaySecs,
+    /// Veto record for proposal `u64` (Issue #909).
+    ProposalVetoRecord(u64),
+    /// Token supply at proposal snapshot for dynamic quorum calculations (Issue #910).
+    ProposalTokenSupplySnapshot(u64),
 }
 
 /// Adds `proposal_id` to the status index for `status` if it is not present.
